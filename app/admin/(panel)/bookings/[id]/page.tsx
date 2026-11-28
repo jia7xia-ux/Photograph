@@ -35,8 +35,6 @@ export default async function BookingDetailPage({ params }: { params: { id: stri
           <section className="card grid gap-4 p-6 sm:grid-cols-2">
             <Info k="Date" v={formatDateLong(b.booking_date)} />
             <Info k="Time" v={String(b.time_slot).slice(0, 5)} />
-            <Info k="WhatsApp" v={wa ? <a className="underline" href={wa} target="_blank" rel="noopener noreferrer">{b.whatsapp}</a> : b.whatsapp} />
-            <Info k="Booking number" v={b.booking_number} />
             <Info k="Duration" v={`${Number(b.duration)}h`} />
             <Info k="People" v={String(b.people_count)} />
             <Info k="Environment" v={b.environment === "outdoor" ? "Outdoor" : "Indoor"} />
