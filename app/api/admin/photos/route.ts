@@ -18,6 +18,14 @@ const signSchema = z.object({
   size: z.number().int().positive(),
 });
 const reorderSchema = z.object({ action: z.literal("reorder"), ids: z.array(z.string().uuid()).min(1).max(1000) });
+const reprocessSchema = z.object({ action: z.literal("reprocess"), id: z.string().uuid() });
+
+/** New file names on every (re)process, so browsers and the CDN never show a cached old version. */
+const publicPaths = (id: string) => {
+  const v = Date.now().toString(36);
+  return { displayPath: `display/${id}-${v}.webp`, thumbPath: `thumb/${id}-${v}.webp` };
+};
+const UPLOAD_OPTS = { contentType: "image/webp", cacheControl: "31536000", upsert: false };
 
 export async function GET() {
   const auth = await requireAdminApi();
@@ -33,7 +41,8 @@ export async function GET() {
  *     straight to the private bucket.
  *  2. action "process": the server reads the original, makes the WebP display
  *     and thumbnail files, uploads them to the public bucket and saves the row.
- * Also: action "reorder" with ids in the new order.
+ * Also: action "reorder" with ids in the new order, and action "reprocess"
+ * to rebuild one photo's public versions from its stored original.
  */
 export async function POST(req: Request) {
   const auth = await requireAdminApi();
@@ -84,11 +93,9 @@ export async function POST(req: Request) {
     }
 
     const id = randomUUID();
-    const displayPath = `display/${id}.webp`;
-    const thumbPath = `thumb/${id}.webp`;
-    const opts = { contentType: "image/webp", cacheControl: "31536000", upsert: false };
-    const up1 = await db.storage.from(PUBLIC_BUCKET).upload(displayPath, img.display, opts);
-    const up2 = up1.error ? up1 : await db.storage.from(PUBLIC_BUCKET).upload(thumbPath, img.thumb, opts);
+    const { displayPath, thumbPath } = publicPaths(id);
+    const up1 = await db.storage.from(PUBLIC_BUCKET).upload(displayPath, img.display, UPLOAD_OPTS);
+    const up2 = up1.error ? up1 : await db.storage.from(PUBLIC_BUCKET).upload(thumbPath, img.thumb, UPLOAD_OPTS);
     if (up1.error || up2.error) {
       await db.storage.from(PUBLIC_BUCKET).remove([displayPath, thumbPath]);
       return handleDbError(up1.error ?? up2.error);
@@ -117,6 +124,43 @@ export async function POST(req: Request) {
       return handleDbError(error);
     }
     return NextResponse.json(data, { status: 201 });
+  }
+
+  // Rebuild the public versions of one photo from its stored original
+  // (used after the image settings change; no need to upload again).
+  if (body?.action === "reprocess") {
+    const parsed = reprocessSchema.safeParse(body);
+    if (!parsed.success) return handleZodError(parsed.error);
+    const { data: photo, error } = await db.from("photos").select("id, original_path, display_path, thumbnail_path").eq("id", parsed.data.id).maybeSingle();
+    if (error) return handleDbError(error);
+    if (!photo) return jsonError(404, "Photo not found.");
+
+    const dl = await db.storage.from(ORIGINALS_BUCKET).download(photo.original_path);
+    if (dl.error || !dl.data) return jsonError(400, "The original of this photo is missing. Upload it again.", "missing_original");
+    let img;
+    try {
+      img = await processImage(Buffer.from(await dl.data.arrayBuffer()));
+    } catch {
+      return jsonError(400, "This photo could not be processed.", "processing_failed");
+    }
+
+    const { displayPath, thumbPath } = publicPaths(photo.id);
+    const up1 = await db.storage.from(PUBLIC_BUCKET).upload(displayPath, img.display, UPLOAD_OPTS);
+    const up2 = up1.error ? up1 : await db.storage.from(PUBLIC_BUCKET).upload(thumbPath, img.thumb, UPLOAD_OPTS);
+    if (up1.error || up2.error) {
+      await db.storage.from(PUBLIC_BUCKET).remove([displayPath, thumbPath]);
+      return handleDbError(up1.error ?? up2.error);
+    }
+    const upd = await db
+      .from("photos")
+      .update({ display_path: displayPath, thumbnail_path: thumbPath, width: img.width, height: img.height })
+      .eq("id", photo.id);
+    if (upd.error) {
+      await db.storage.from(PUBLIC_BUCKET).remove([displayPath, thumbPath]);
+      return handleDbError(upd.error);
+    }
+    await db.storage.from(PUBLIC_BUCKET).remove([photo.display_path, photo.thumbnail_path]);
+    return NextResponse.json({ ok: true });
   }
 
   return jsonError(400, "Unknown action.");

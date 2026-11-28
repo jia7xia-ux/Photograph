@@ -39,6 +39,22 @@ export function PhotoManager({ photos, categories }: { photos: Photo[]; categori
   const [filter, setFilter] = useState("all");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [newCat, setNewCat] = useState("");
+  const [regen, setRegen] = useState<{ done: number; total: number; failed: number } | null>(null);
+
+  async function regenerateAll() {
+    if (!window.confirm(`Rebuild the website versions of all ${photos.length} photos from their originals? This takes a few seconds per photo; keep this page open.`)) return;
+    let done = 0;
+    let failed = 0;
+    setRegen({ done, total: photos.length, failed });
+    for (const p of photos) {
+      const r = await adminApi("/api/admin/photos", "POST", { action: "reprocess", id: p.id });
+      done += 1;
+      if (!r.ok) failed += 1;
+      setRegen({ done, total: photos.length, failed });
+    }
+    setMsg(failed ? { ok: false, text: `${failed} photo(s) could not be rebuilt. Upload those again.` } : { ok: true, text: "All photos rebuilt." });
+    router.refresh();
+  }
 
   const shown = filter === "all" ? photos : photos.filter((p) => p.category === filter);
   const setU = (i: number, u: Partial<UploadState>) => setUploads((list) => list.map((x, j) => (j === i ? { ...x, ...u } : x)));
@@ -163,6 +179,19 @@ export function PhotoManager({ photos, categories }: { photos: Photo[]; categori
           </form>
         </div>
       </section>
+
+      {photos.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white/60 px-4 py-3 text-sm">
+          <span className="text-ink-muted">
+            {regen && regen.done < regen.total
+              ? `Rebuilding ${regen.done} / ${regen.total}…`
+              : "Photos look soft? Rebuild the website versions with the current quality settings."}
+          </span>
+          <button type="button" className="btn-line px-5" disabled={!!regen && regen.done < regen.total} onClick={regenerateAll}>
+            Rebuild all photos
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <button className="opt" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All ({photos.length})</button>

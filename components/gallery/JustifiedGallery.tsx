@@ -1,8 +1,7 @@
 "use client";
 
-import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ratioOf } from "@/lib/photos";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { photoSrcSet, ratioOf } from "@/lib/photos";
 import type { GalleryPhoto, PhotoCategory } from "@/types";
 
 const GAP = 8;
@@ -21,7 +20,7 @@ interface Row {
 /**
  * Justified rows: each row fills the full width with no holes. Widths follow
  * each photo's own ratio (portrait or landscape) and row heights vary, so the
- * wall never looks like a rigid grid.
+ * wall never looks like a rigid grid. Photos are view-only (no lightbox).
  */
 function layout(photos: GalleryPhoto[], width: number): Row[] {
   if (!width) return [];
@@ -63,10 +62,8 @@ export function JustifiedGallery({
   initialCategory?: string;
 }) {
   const [cat, setCat] = useState(initialCategory);
-  const [open, setOpen] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
   const box = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
 
   const shown = useMemo(() => (cat === "all" ? photos : photos.filter((p) => p.category === cat)), [photos, cat]);
   const usedCats = categories.filter((c) => photos.some((p) => p.category === c.slug));
@@ -81,24 +78,6 @@ export function JustifiedGallery({
     return () => ro.disconnect();
   }, []);
 
-  const go = useCallback((d: number) => setOpen((i) => (i === null ? null : (i + d + shown.length) % shown.length)), [shown.length]);
-
-  useEffect(() => {
-    if (open === null) return;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
-      if (e.key === "ArrowRight") go(1);
-      if (e.key === "ArrowLeft") go(-1);
-    };
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open, go]);
-
   const setCategory = (slug: string) => {
     setCat(slug);
     const url = new URL(window.location.href);
@@ -110,9 +89,6 @@ export function JustifiedGallery({
   if (photos.length === 0) {
     return <p className="py-24 text-center font-serif text-2xl font-light italic text-ink-muted">New work coming soon.</p>;
   }
-
-  const current = open === null ? null : shown[open];
-  const curRatio = current ? ratioOf(current) : 1;
 
   return (
     <>
@@ -137,58 +113,28 @@ export function JustifiedGallery({
       <div ref={box} className="mx-auto max-w-[1240px]">
         {rows.map((r, ri) => (
           <div key={ri} className="mb-2 flex gap-2" style={{ height: r.height }}>
-            {r.photos.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setOpen(shown.indexOf(p))}
-                className="group relative flex-none cursor-zoom-in overflow-hidden bg-sand"
-                style={{ width: ratioOf(p) * r.height }}
-                aria-label={p.title ? `Open ${p.title}` : "Open photo"}
-              >
-                <Image
-                  src={p.thumbUrl}
-                  alt={p.title || "DUDU7 photograph"}
-                  fill
-                  loading="lazy"
-                  sizes={`${Math.ceil(ratioOf(p) * r.height)}px`}
-                  className="object-cover transition-transform duration-[1200ms] group-hover:scale-[1.03]"
-                />
-              </button>
-            ))}
+            {r.photos.map((p) => {
+              const w = Math.ceil(ratioOf(p) * r.height);
+              return (
+                <div key={p.id} className="relative flex-none overflow-hidden bg-sand" style={{ width: w }}>
+                  {/* Plain img: files are pre-sized on upload, and srcset picks the sharp-enough one per screen. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={p.thumbUrl}
+                    srcSet={photoSrcSet(p)}
+                    sizes={`${w}px`}
+                    alt={p.title || "DUDU7 photograph"}
+                    loading={ri < 2 ? "eager" : "lazy"}
+                    decoding="async"
+                    draggable={false}
+                    className="absolute inset-0 h-full w-full select-none object-cover"
+                  />
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>
-
-      {current && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-cream/[.97]"
-          role="dialog"
-          aria-modal="true"
-          aria-label={current.title || "Photo"}
-          onClick={(e) => e.target === e.currentTarget && setOpen(null)}
-        >
-          <button ref={closeRef} type="button" onClick={() => setOpen(null)} className="absolute right-3 top-3 h-12 w-12 font-serif text-[34px] font-light text-ink-mid" aria-label="Close">
-            ×
-          </button>
-          {shown.length > 1 && (
-            <>
-              <button type="button" onClick={() => go(-1)} className="absolute left-2 top-1/2 h-12 w-12 -translate-y-1/2 font-serif text-[34px] font-light text-ink-mid" aria-label="Previous">
-                ‹
-              </button>
-              <button type="button" onClick={() => go(1)} className="absolute right-2 top-1/2 h-12 w-12 -translate-y-1/2 font-serif text-[34px] font-light text-ink-mid" aria-label="Next">
-                ›
-              </button>
-            </>
-          )}
-          <div
-            className="relative max-h-[84vh] shadow-[0_40px_80px_-40px_rgba(107,80,64,.35)]"
-            style={{ aspectRatio: String(curRatio), width: curRatio > 1 ? "min(900px, 90vw)" : "min(560px, 86vw)" }}
-          >
-            <Image key={current.id} src={current.displayUrl} alt={current.title || "DUDU7 photograph"} fill sizes="90vw" className="object-contain" />
-          </div>
-        </div>
-      )}
     </>
   );
 }
