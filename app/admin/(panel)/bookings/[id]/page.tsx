@@ -21,14 +21,15 @@ export default async function BookingDetailPage({ params }: { params: { id: stri
   if (!detail) notFound();
   const { booking: b, events } = detail;
   const snap = b.price_snapshot as Record<string, number>;
-  const wa = whatsappLink(b.whatsapp, `Hi ${b.customer_name}, this is DUDU7 about your booking on ${b.booking_date}.`);
+  const wa = b.whatsapp ? whatsappLink(b.whatsapp, `Hi${b.customer_name ? ` ${b.customer_name}` : ""}, this is DUDU7 about your booking on ${b.booking_date}.`) : null;
+  const title = b.customer_name ?? `${formatDateLong(b.booking_date)} · ${String(b.time_slot).slice(0, 5)}`;
   const estimate = Number(b.total_price);
   const actual = b.actual_amount === null ? null : Number(b.actual_amount);
 
   return (
     <>
       <Link href="/admin/bookings" className="text-sm text-ink-muted hover:text-ink">← Bookings</Link>
-      <PageTitle aside={<StatusBadge status={b.status} />}>{b.customer_name}</PageTitle>
+      <PageTitle aside={<StatusBadge status={b.status} />}>{title}</PageTitle>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-6">

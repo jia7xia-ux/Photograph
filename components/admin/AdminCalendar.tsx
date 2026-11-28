@@ -10,7 +10,7 @@ interface Slot {
   slot: string;
   isOpen: boolean;
   note: string | null;
-  booking: { id: string; booking_number: string; customer_name: string; status: string } | null;
+  booking: { id: string; label: string; status: string } | null;
 }
 interface MonthData {
   slots: string[];
@@ -141,7 +141,7 @@ export function AdminCalendar() {
                   </div>
                   {s.booking && (
                     <Link href={`/admin/bookings/${s.booking.id}`} className="mt-2 block text-sm underline">
-                      {s.booking.customer_name}{s.booking.status === "completed" ? " · completed" : ""}
+                      {s.booking.label}{s.booking.status === "completed" ? " · completed" : ""}
                     </Link>
                   )}
                   {!s.booking && s.isOpen && day >= today && (

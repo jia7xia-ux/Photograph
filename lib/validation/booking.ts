@@ -8,8 +8,9 @@ export const whatsappSchema = z
   .refine((s) => /^\+?[0-9]{8,15}$/.test(s), "Please enter a valid WhatsApp number (8 to 15 digits).");
 
 const bookingBase = {
-  customerName: z.string().trim().min(1, "Please enter the customer's name.").max(80),
-  whatsapp: whatsappSchema,
+  // Optional: the admin may enter a booking with only the shoot details.
+  customerName: z.string().trim().max(80).optional().default(""),
+  whatsapp: z.union([z.literal(""), whatsappSchema]).optional().default(""),
   date: z.string().refine(isValidIsoDate, "Invalid date."),
   slot: z.string().regex(/^\d{2}:\d{2}$/, "Invalid time."),
   duration: z.number().finite(),

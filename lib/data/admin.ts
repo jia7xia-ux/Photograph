@@ -1,13 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BOOKING_STATUSES, type BookingRow } from "@/types";
+import { BOOKING_STATUSES, bookingLabel, type BookingRow } from "@/types";
 import { isValidIsoDate, monthGrid } from "@/lib/time";
 import type { AnalyticsBooking } from "@/lib/analytics";
 
 export async function listBookings(db: SupabaseClient, f: { q?: string; status?: string; date?: string }) {
   let q = db
     .from("bookings")
-    .select("id, booking_number, customer_name, whatsapp, booking_date, time_slot, status, total_price, actual_amount, created_at")
+    .select("id, booking_number, customer_name, customer_notes, whatsapp, booking_date, time_slot, status, total_price, actual_amount, created_at")
     .order("booking_date", { ascending: false })
     .order("time_slot", { ascending: true })
     .limit(300);
@@ -21,7 +21,7 @@ export async function listBookings(db: SupabaseClient, f: { q?: string; status?:
   if (error) throw error;
   return data as Pick<
     BookingRow,
-    "id" | "booking_number" | "customer_name" | "whatsapp" | "booking_date" | "time_slot" | "status" | "total_price" | "actual_amount" | "created_at"
+    "id" | "booking_number" | "customer_name" | "customer_notes" | "whatsapp" | "booking_date" | "time_slot" | "status" | "total_price" | "actual_amount" | "created_at"
   >[];
 }
 
@@ -49,7 +49,7 @@ export async function getBookingDetail(db: SupabaseClient, id: string) {
 export async function analyticsRows(db: SupabaseClient): Promise<AnalyticsBooking[]> {
   const { data, error } = await db
     .from("bookings")
-    .select("id, booking_number, customer_name, booking_date, time_slot, status, duration, people_count, environment, props_snapshot, total_price, actual_amount")
+    .select("id, booking_number, customer_name, customer_notes, booking_date, time_slot, status, duration, people_count, environment, props_snapshot, total_price, actual_amount")
     .order("booking_date", { ascending: true })
     .limit(5000);
   if (error) throw error;
@@ -67,7 +67,7 @@ export interface AdminSlot {
   slot: string;
   isOpen: boolean;
   note: string | null;
-  booking: { id: string; booking_number: string; customer_name: string; status: string } | null;
+  booking: { id: string; label: string; status: string } | null;
 }
 
 export async function getAdminMonth(db: SupabaseClient, year: number, month: number) {
@@ -79,7 +79,7 @@ export async function getAdminMonth(db: SupabaseClient, year: number, month: num
     db.from("availability").select("booking_date, time_slot, is_open, admin_note").gte("booking_date", from).lte("booking_date", to),
     db
       .from("bookings")
-      .select("id, booking_number, customer_name, booking_date, time_slot, status")
+      .select("id, booking_number, customer_name, customer_notes, booking_date, time_slot, status")
       .gte("booking_date", from)
       .lte("booking_date", to)
       .in("status", ["confirmed", "completed"]),
@@ -102,7 +102,7 @@ export async function getAdminMonth(db: SupabaseClient, year: number, month: num
         slot,
         isOpen: a ? a.is_open : true,
         note: a?.admin_note ?? null,
-        booking: b ? { id: b.id, booking_number: b.booking_number, customer_name: b.customer_name, status: b.status } : null,
+        booking: b ? { id: b.id, label: bookingLabel(b), status: b.status } : null,
       });
     }
   }

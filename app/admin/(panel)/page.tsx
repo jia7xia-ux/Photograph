@@ -6,6 +6,7 @@ import { HBars, MonthBars } from "@/components/admin/Bars";
 import { PageTitle } from "@/components/admin/ui";
 import { formatSGD } from "@/lib/pricing/calculate-price";
 import { formatDateLong, sgToday } from "@/lib/time";
+import { bookingLabel } from "@/types";
 
 const money = (n: number) => formatSGD(Math.round(n * 100) / 100);
 const short = (n: number) => (n >= 1000 ? `$${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `$${Math.round(n)}`);
@@ -30,7 +31,7 @@ export default async function Overview() {
             {a.toRecord.map((r) => (
               <li key={r.id}>
                 <Link href={`/admin/bookings/${r.id}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm hover:text-ink">
-                  <span className="text-ink">{r.customer_name}</span>
+                  <span className="text-ink">{bookingLabel(r)}</span>
                   <span className="text-ink-mid">{formatDateLong(r.booking_date)} · {r.time_slot}</span>
                   <span className="text-ink-muted">estimate {money(r.total_price)}</span>
                   <span className="font-medium text-rose underline underline-offset-4">Enter amount →</span>
@@ -71,7 +72,7 @@ export default async function Overview() {
                 <li key={r.id}>
                   <Link href={`/admin/bookings/${r.id}`} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-ink">
                     <span className="min-w-0">
-                      <span className="block truncate text-ink">{r.customer_name}</span>
+                      <span className="block truncate text-ink">{bookingLabel(r)}</span>
                       <span className="text-xs text-ink-muted">{formatDateLong(r.booking_date)} · {r.time_slot}</span>
                     </span>
                     <span className="whitespace-nowrap tabular-nums text-ink-mid">{money(r.total_price)}</span>

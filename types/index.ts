@@ -44,8 +44,8 @@ export const STATUS_LABELS: Record<BookingStatus, string> = {
 export interface BookingRow {
   id: string;
   booking_number: string;
-  customer_name: string;
-  whatsapp: string;
+  customer_name: string | null;
+  whatsapp: string | null;
   booking_date: string;
   time_slot: string;
   duration: number | string;
@@ -62,4 +62,12 @@ export interface BookingRow {
   customer_notes: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** Label for a booking when the customer name was left empty. */
+export function bookingLabel(b: { customer_name: string | null; customer_notes?: string | null; booking_number: string }): string {
+  if (b.customer_name) return b.customer_name;
+  const note = b.customer_notes?.split("\n")[0].trim();
+  if (note) return note.length > 40 ? `${note.slice(0, 40)}…` : note;
+  return b.booking_number;
 }

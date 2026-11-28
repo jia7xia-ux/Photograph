@@ -34,6 +34,23 @@ describe.skipIf(!TEST_URL)("database: bookings and availability", () => {
     expect((await events(b.id)).map((e) => e.action)).toEqual(["booking_created"]);
   });
 
+  it("a booking can be entered without customer name or WhatsApp", async () => {
+    const date = await futureDate(db, 17);
+    const [{ r }] = await rpc(
+      db,
+      admin,
+      "select admin_create_booking(null, '', $1, '10:30', 2, 1, 'indoor', '[]', '{}', 100, 30, 70, 'Chloe, Kent Ridge') as r",
+      [date],
+    );
+    const b = await row(r.id);
+    expect(b.customer_name).toBeNull();
+    expect(b.whatsapp).toBeNull();
+    expect(b.customer_notes).toBe("Chloe, Kent Ridge");
+    expect(await pub(date, "10:30")).toBe("booked");
+    // an invalid number is still refused when one is given
+    expect(await errorOf(rpc(db, admin, "select admin_create_booking(null, 'abc', $1, '14:00', 2, 1, 'indoor', '[]', '{}', 100, 30, 70, null)", [date]))).toMatch(/whatsapp_check/);
+  });
+
   it("a second booking for the same slot is refused, with nothing saved", async () => {
     const date = await futureDate(db, 8);
     await createBooking(db, admin, { date });

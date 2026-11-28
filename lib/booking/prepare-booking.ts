@@ -46,8 +46,8 @@ export function prepareBooking(
 
   return {
     params: {
-      p_customer_name: input.customerName,
-      p_whatsapp: input.whatsapp,
+      p_customer_name: input.customerName || null,
+      p_whatsapp: input.whatsapp || null,
       p_booking_date: input.date,
       p_time_slot: input.slot,
       p_duration: input.duration,

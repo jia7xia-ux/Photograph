@@ -69,8 +69,14 @@ describe("prepareBooking", () => {
     expect(() => prepareBooking(input, pricing, slots, now)).toThrow(BookingInputError);
   });
 
-  it("schema rejects a bad WhatsApp number and empty name", () => {
+  it("name and WhatsApp are optional; a WhatsApp number, if given, must be valid", () => {
+    const { customerName, whatsapp, ...rest } = raw;
+    void customerName;
+    void whatsapp;
+    const input = bookingRequestSchema.parse(rest);
+    const { params } = prepareBooking(input, pricing, slots, now);
+    expect(params.p_customer_name).toBeNull();
+    expect(params.p_whatsapp).toBeNull();
     expect(bookingRequestSchema.safeParse({ ...raw, whatsapp: "abc" }).success).toBe(false);
-    expect(bookingRequestSchema.safeParse({ ...raw, customerName: "  " }).success).toBe(false);
   });
 });

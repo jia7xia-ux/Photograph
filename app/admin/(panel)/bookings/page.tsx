@@ -4,7 +4,7 @@ import { listBookings } from "@/lib/data/admin";
 import { PageTitle, StatusBadge } from "@/components/admin/ui";
 import { formatSGD } from "@/lib/pricing/calculate-price";
 import { formatDateLong } from "@/lib/time";
-import { BOOKING_STATUSES, STATUS_LABELS } from "@/types";
+import { BOOKING_STATUSES, STATUS_LABELS, bookingLabel } from "@/types";
 
 export default async function BookingsPage({ searchParams }: { searchParams: { q?: string; status?: string; date?: string } }) {
   const { db } = await requireAdmin();
@@ -46,7 +46,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: { q
                   <td className="px-4 py-3">
                     <Link href={`/admin/bookings/${b.id}`} className="font-medium underline-offset-4 hover:underline">{b.booking_number}</Link>
                   </td>
-                  <td className="px-4 py-3">{b.customer_name}<div className="text-xs text-ink-muted">{b.whatsapp}</div></td>
+                  <td className="px-4 py-3">{b.customer_name ?? <span className="text-ink-muted">{b.customer_notes ? bookingLabel(b) : "—"}</span>}{b.whatsapp && <div className="text-xs text-ink-muted">{b.whatsapp}</div>}</td>
                   <td className="whitespace-nowrap px-4 py-3">{formatDateLong(b.booking_date)} · {String(b.time_slot).slice(0, 5)}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">{formatSGD(Number(b.total_price))}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{b.actual_amount === null ? "—" : formatSGD(Number(b.actual_amount))}</td>

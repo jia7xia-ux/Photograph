@@ -26,8 +26,6 @@ export function NewBookingForm({
   const [people, setPeople] = useState(1);
   const [env, setEnv] = useState<"indoor" | "outdoor">("indoor");
   const [props, setProps] = useState<string[]>([]);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,8 +43,6 @@ export function NewBookingForm({
     setBusy(true);
     setError(null);
     const r = await adminApi<{ id: string }>("/api/admin/bookings", "POST", {
-      customerName: name,
-      whatsapp: phone,
       date,
       slot,
       duration,
@@ -86,14 +82,6 @@ export function NewBookingForm({
               ))}
             </div>
           </div>
-          <label className="block text-sm">
-            <span className="label mb-1 block">Customer name</span>
-            <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
-          </label>
-          <label className="block text-sm">
-            <span className="label mb-1 block">WhatsApp</span>
-            <input className="field" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="+65" required />
-          </label>
         </div>
         {group(
           "Duration",
@@ -134,8 +122,8 @@ export function NewBookingForm({
           )),
         )}
         <label className="block text-sm">
-          <span className="label mb-1 block">Notes</span>
-          <textarea className="field min-h-[80px]" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
+          <span className="label mb-1 block">Notes (optional)</span>
+          <textarea className="field min-h-[80px]" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="e.g. who it is, location" />
         </label>
       </div>
 

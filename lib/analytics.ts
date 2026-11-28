@@ -3,7 +3,8 @@ import type { BookingStatus } from "@/types";
 export interface AnalyticsBooking {
   id: string;
   booking_number: string;
-  customer_name: string;
+  customer_name: string | null;
+  customer_notes?: string | null;
   booking_date: string; // YYYY-MM-DD (shoot date, Singapore)
   time_slot: string; // HH:MM
   status: BookingStatus;
