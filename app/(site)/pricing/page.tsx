@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Pricing" };
 export default async function PricingPage() {
   const [pricing, settings] = await Promise.all([getPublicPricing(), getSiteSettings()]);
   return (
-    <div className="pb-16 md:pb-0">
+    <div className="pb-24 md:pb-0">
       <section className="wrap sec">
         <p className="eyebrow">Investment</p>
         <h1 className="h2">Pricing</h1>

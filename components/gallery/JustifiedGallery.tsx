@@ -1,57 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { galleryOptions, justifyRows } from "@/lib/gallery-layout";
 import { photoSrcSet, ratioOf } from "@/lib/photos";
 import type { GalleryPhoto, PhotoCategory } from "@/types";
 
-const GAP = 8;
-
-/** Seeded random, so row heights are the same on every visit. */
-function seeded(seed: number) {
-  let s = seed;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
-
-interface Row {
-  photos: GalleryPhoto[];
-  height: number;
-}
-
-/**
- * Justified rows: each row fills the full width with no holes. Widths follow
- * each photo's own ratio (portrait or landscape) and row heights vary, so the
- * wall never looks like a rigid grid. Photos are view-only (no lightbox).
- */
-function layout(photos: GalleryPhoto[], width: number): Row[] {
-  if (!width) return [];
-  const phone = width < 600;
-  const rnd = seeded(11);
-  const target = () => (phone ? 150 + rnd() * 70 : 260 + rnd() * 160);
-  const fit = (ps: GalleryPhoto[], sum: number) => (width - GAP * (ps.length - 1)) / sum;
-  const rows: { ps: GalleryPhoto[]; sum: number; t: number }[] = [];
-  let ps: GalleryPhoto[] = [];
-  let sum = 0;
-  let t = target();
-  for (const p of photos) {
-    ps.push(p);
-    sum += ratioOf(p);
-    if (sum * t + GAP * (ps.length - 1) >= width) {
-      rows.push({ ps, sum, t });
-      ps = [];
-      sum = 0;
-      t = target();
-    }
-  }
-  if (ps.length) {
-    // The last row still fills the width; if that would make it too tall, merge it upward.
-    if (fit(ps, sum) > t * 1.5 && rows.length) {
-      const prev = rows.pop()!;
-      rows.push({ ps: [...prev.ps, ...ps], sum: prev.sum + sum, t: prev.t });
-    } else rows.push({ ps, sum, t });
-  }
-  return rows.map((r) => ({ photos: r.ps, height: fit(r.ps, r.sum) }));
-}
-
+/** Justified photo wall (see lib/gallery-layout.ts). Photos are view-only. */
 export function JustifiedGallery({
   photos,
   categories,
@@ -67,7 +21,8 @@ export function JustifiedGallery({
 
   const shown = useMemo(() => (cat === "all" ? photos : photos.filter((p) => p.category === cat)), [photos, cat]);
   const usedCats = categories.filter((c) => photos.some((p) => p.category === c.slug));
-  const rows = useMemo(() => layout(shown, width), [shown, width]);
+  const opts = galleryOptions(width);
+  const rows = useMemo(() => justifyRows(shown, ratioOf, galleryOptions(width)), [shown, width]);
 
   useEffect(() => {
     const el = box.current;
@@ -112,11 +67,11 @@ export function JustifiedGallery({
 
       <div ref={box} className="mx-auto max-w-[1240px]">
         {rows.map((r, ri) => (
-          <div key={ri} className="mb-2 flex gap-2" style={{ height: r.height }}>
-            {r.photos.map((p) => {
-              const w = Math.ceil(ratioOf(p) * r.height);
+          <div key={ri} className="flex justify-center" style={{ height: r.height, gap: opts.gap, marginBottom: opts.gap }}>
+            {r.items.map((p) => {
+              const w = Math.floor(ratioOf(p) * r.height);
               return (
-                <div key={p.id} className="relative flex-none overflow-hidden bg-sand" style={{ width: w }}>
+                <div key={p.id} className="relative min-w-0 flex-auto overflow-hidden bg-sand" style={{ flexBasis: w, maxWidth: w + 2 }}>
                   {/* Plain img: files are pre-sized on upload, and srcset picks the sharp-enough one per screen. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

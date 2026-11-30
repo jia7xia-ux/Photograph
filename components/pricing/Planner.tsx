@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import { formatSGD } from "@/lib/pricing/calculate-price";
 import type { PublicPricing } from "@/types";
 import { useShootSelection } from "./useShootSelection";
@@ -13,6 +14,16 @@ const PEOPLE = [1, 2, 3, 4];
 export function Planner({ pricing }: { pricing: PublicPricing }) {
   const { sel, setSel, toggleProp, result, durations } = useShootSelection(pricing);
   const r = result;
+  // Phone: hide the floating total once the full breakdown is on screen.
+  const breakdown = useRef<HTMLElement>(null);
+  const [breakdownVisible, setBreakdownVisible] = useState(false);
+  useEffect(() => {
+    const el = breakdown.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setBreakdownVisible(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const legend = (n: number, t: string) => (
     <legend className="pl-legend">
@@ -83,11 +94,16 @@ export function Planner({ pricing }: { pricing: PublicPricing }) {
           )}
         </div>
 
-        <aside className="hidden border-l border-line pl-[clamp(20px,3vw,40px)] pt-14 md:sticky md:top-24 md:block" aria-live="polite">
+        {/* Phone: shown below the choices. Larger screens: a sticky column on the right. */}
+        <aside
+          ref={breakdown}
+          className="border-t border-line pt-8 md:sticky md:top-24 md:border-l md:border-t-0 md:pl-[clamp(20px,3vw,40px)] md:pt-14"
+          aria-live="polite"
+        >
           {r && (
             <>
               <div className="text-sm uppercase tracking-[.18em] text-ink-muted">Your estimated price</div>
-              <div className="mb-7 mt-3.5 text-[clamp(56px,6vw,78px)] font-light leading-none text-ink">{formatSGD(r.total_price)}</div>
+              <div className="mb-7 mt-3.5 text-[clamp(52px,6vw,78px)] font-light leading-none text-ink">{formatSGD(r.total_price)}</div>
               <dl className="text-[17px] text-ink-mid">
                 <Row k="Photography Fee" v={r.base_fee} />
                 <Row k="Additional People Fee" v={r.people_fee} />
@@ -103,11 +119,17 @@ export function Planner({ pricing }: { pricing: PublicPricing }) {
         </aside>
       </div>
 
-      {/* Phone: the total stays in view while choosing */}
+      {/* Phone: the total stays in view while choosing. Kept on the left, because the
+          bottom-right corner can be covered by the host's badge. */}
       {r && (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-end justify-between gap-3 border-t border-line bg-cream px-7 py-2.5 md:hidden">
-          <span className="pb-1 font-sans text-[11px] uppercase tracking-[.28em] text-ink-muted">Estimated price</span>
-          <span className="text-[34px] leading-none text-ink">{formatSGD(r.total_price)}</span>
+        <div
+          className={`fixed inset-x-0 bottom-0 z-30 border-t border-line bg-cream px-7 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5 transition-transform duration-300 md:hidden ${
+            breakdownVisible ? "translate-y-full" : ""
+          }`}
+          aria-hidden={breakdownVisible}
+        >
+          <span className="block font-sans text-[10px] uppercase tracking-[.28em] text-ink-muted">Estimated price</span>
+          <span className="mt-1 block text-[32px] leading-none text-ink">{formatSGD(r.total_price)}</span>
         </div>
       )}
     </section>
