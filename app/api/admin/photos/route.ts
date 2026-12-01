@@ -6,6 +6,7 @@ import { handleDbError, handleZodError, jsonError, readJson } from "@/lib/errors
 import { photoCreateSchema } from "@/lib/validation/admin";
 import { ALLOWED_TYPES, MAX_UPLOAD_BYTES, processImage } from "@/lib/image/process";
 import { ORIGINALS_BUCKET, PUBLIC_BUCKET } from "@/lib/env";
+import { orderChanges } from "@/lib/reorder";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -65,11 +66,21 @@ export async function POST(req: Request) {
   if (body?.action === "reorder") {
     const parsed = reorderSchema.safeParse(body);
     if (!parsed.success) return handleZodError(parsed.error);
-    for (const [i, id] of parsed.data.ids.entries()) {
-      const { error } = await db.from("photos").update({ display_order: i * 10 }).eq("id", id);
-      if (error) return handleDbError(error);
+    const ids = parsed.data.ids;
+    if (new Set(ids).size !== ids.length) return jsonError(400, "A photo appears twice in the new order.");
+    const { data: rows, error } = await db.from("photos").select("id, display_order");
+    if (error) return handleDbError(error);
+    // Only rows that moved are written, several at a time (one request per row
+    // in a loop made every move take seconds).
+    const changes = orderChanges(ids, new Map(rows.map((r) => [r.id as string, r.display_order as number])));
+    for (let k = 0; k < changes.length; k += 10) {
+      const results = await Promise.all(
+        changes.slice(k, k + 10).map((c) => db.from("photos").update({ display_order: c.order }).eq("id", c.id)),
+      );
+      const failed = results.find((r) => r.error);
+      if (failed?.error) return handleDbError(failed.error);
     }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, updated: changes.length });
   }
 
   if (body?.action === "process") {

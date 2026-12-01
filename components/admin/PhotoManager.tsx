@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { adminApi } from "./api";
+import { PhotoArranger } from "./PhotoArranger";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { ORIGINALS_BUCKET, publicImageUrl } from "@/lib/env";
 
@@ -40,6 +41,7 @@ export function PhotoManager({ photos, categories }: { photos: Photo[]; categori
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [newCat, setNewCat] = useState("");
   const [regen, setRegen] = useState<{ done: number; total: number; failed: number } | null>(null);
+  const [arranging, setArranging] = useState(false);
 
   async function regenerateAll() {
     if (!window.confirm(`Rebuild the website versions of all ${photos.length} photos from their originals? This takes a few seconds per photo; keep this page open.`)) return;
@@ -108,17 +110,6 @@ export function PhotoManager({ photos, categories }: { photos: Photo[]; categori
     router.refresh();
   }
 
-  async function move(id: string, dir: -1 | 1) {
-    const ids = photos.map((p) => p.id);
-    const i = ids.indexOf(id);
-    const j = i + dir;
-    if (j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    const r = await adminApi("/api/admin/photos", "POST", { action: "reorder", ids });
-    if (!r.ok) setMsg({ ok: false, text: r.error });
-    router.refresh();
-  }
-
   async function addCategory(e: React.FormEvent) {
     e.preventDefault();
     const slug = newCat.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
@@ -180,7 +171,7 @@ export function PhotoManager({ photos, categories }: { photos: Photo[]; categori
         </div>
       </section>
 
-      {photos.length > 0 && (
+      {photos.length > 0 && !arranging && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white/60 px-4 py-3 text-sm">
           <span className="text-ink-muted">
             {regen && regen.done < regen.total
@@ -193,7 +184,25 @@ export function PhotoManager({ photos, categories }: { photos: Photo[]; categori
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      {arranging && (
+        <PhotoArranger
+          photos={photos}
+          onClose={(saved) => {
+            setArranging(false);
+            if (saved) {
+              setMsg({ ok: true, text: "Order saved." });
+              router.refresh();
+            }
+          }}
+        />
+      )}
+
+      <div className={`flex flex-wrap items-center gap-2 ${arranging ? "hidden" : ""}`}>
+        {photos.some((p) => p.is_published) && (
+          <button type="button" className="btn px-5" onClick={() => { setMsg(null); setArranging(true); }}>
+            Arrange order
+          </button>
+        )}
         <button className="opt" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All ({photos.length})</button>
         {categories.map((c) => (
           <span key={c.slug} className="inline-flex items-center">
@@ -209,7 +218,7 @@ export function PhotoManager({ photos, categories }: { photos: Photo[]; categori
 
       {msg && <p role="status" className={`rounded-xl px-4 py-3 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-900" : "bg-rose-light"}`}>{msg.text}</p>}
 
-      {shown.length === 0 ? (
+      {arranging ? null : shown.length === 0 ? (
         <p className="text-sm text-ink-muted">No photos yet.</p>
       ) : (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -230,12 +239,6 @@ export function PhotoManager({ photos, categories }: { photos: Photo[]; categori
                   <button className="opt min-h-[36px] flex-1 px-2 text-xs" aria-pressed={p.is_published} onClick={() => patch(p.id, { isPublished: !p.is_published })}>
                     {p.is_published ? "Published" : "Publish"}
                   </button>
-                  {filter === "all" && (
-                    <>
-                      <button className="opt min-h-[36px] w-9 px-0" onClick={() => move(p.id, -1)} aria-label="Move earlier">↑</button>
-                      <button className="opt min-h-[36px] w-9 px-0" onClick={() => move(p.id, 1)} aria-label="Move later">↓</button>
-                    </>
-                  )}
                   <button className="opt min-h-[36px] w-9 px-0" onClick={() => remove(p.id)} aria-label="Delete">×</button>
                 </div>
               </div>
